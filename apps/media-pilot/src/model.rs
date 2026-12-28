@@ -230,41 +230,43 @@ pub fn widget(out: &mut [u8; 64], r: &Remote) -> (usize, usize) {
     if r.silent() {
         return (put(&mut out[..23], "Media"), put(&mut out[24..63], "Phone not answering"));
     }
-    let (title, hint) = match &r.now {
-        Some(np) if !np.app.is_empty() => (np.app.as_str(), ""),
-        Some(np) if np.playing => ("Playing", ""),
-        Some(_) => ("Paused", ""),
-        None => match r.state {
-            State::Waiting => ("Media", "Connecting..."),
-            State::Ok => ("Media", "Nothing playing"),
-            State::Ask => ("Media", "Allow Media in FMC Companion"),
-            State::Denied => ("Media", "Media is off in FMC Companion"),
-            State::Unavailable => ("Media", "Needs FMC Companion"),
-            State::Failed => ("Media", "Phone not answering"),
-        },
+    let Some(np) = &r.now else {
+        let hint = match r.state {
+            State::Waiting => "Connecting...",
+            State::Ok => "Nothing playing",
+            State::Ask => "Allow Media in FMC Companion",
+            State::Denied => "Media is off in FMC Companion",
+            State::Unavailable => "Needs FMC Companion",
+            State::Failed => "Phone not answering",
+        };
+        return (put(&mut out[..23], "Media"), put(&mut out[24..63], hint));
     };
-    let tlen = put(&mut out[..23], title);
-    let vlen = match &r.now {
-        Some(np) => {
-            let song = if !np.title.is_empty() {
-                np.title.as_str()
-            } else if !np.artist.is_empty() {
-                np.artist.as_str()
-            } else {
-                title
-            };
-            let mut n = put(&mut out[24..63], song);
-            // the artist on a second line, only with room for the newline: a full 39-byte title leaves none
-            if !np.title.is_empty() && !np.artist.is_empty() && 24 + n < 63 {
-                out[24 + n] = b'\n';
-                n += 1;
-                n += put(&mut out[24 + n..63], np.artist.as_str());
-            }
-            n
-        }
-        None => put(&mut out[24..63], hint),
+    // the grey title: the playback state, then the player's name when there is room ("Playing - Spotify")
+    let state = if np.playing { "Playing" } else { "Paused" };
+    let mut tl = put(&mut out[..23], state);
+    if !np.app.is_empty() && tl + 3 < 23 {
+        out[tl..tl + 3].copy_from_slice(b" - ");
+        tl += 3;
+        tl += put(&mut out[tl..23], np.app.as_str());
+    }
+    // the white value: the track, then the artist on a second line when there is room for its newline
+    let song = if !np.title.is_empty() {
+        np.title.as_str()
+    } else if !np.artist.is_empty() {
+        np.artist.as_str()
+    } else if !np.app.is_empty() {
+        np.app.as_str()
+    } else {
+        state
     };
-    (tlen, vlen)
+    let mut n = put(&mut out[24..63], song);
+    // a full 39-byte title leaves no room for the newline: the artist is left out then
+    if !np.title.is_empty() && !np.artist.is_empty() && 24 + n < 63 {
+        out[24 + n] = b'\n';
+        n += 1;
+        n += put(&mut out[24 + n..63], np.artist.as_str());
+    }
+    (tl, n)
 }
 
 #[cfg(test)]
@@ -444,7 +446,10 @@ mod tests {
         let (id, ..) = asked(&mut r, 0);
         r.reply(&reply(id, rpc::OK, &track_at(true, 50, 200, "Song")), 0);
         assert_eq!(percent(&r), 25);
-        assert_eq!(widget_of(&r), (std::string::String::from("Spotify"), std::string::String::from("Song\nSomebody")));
+        assert_eq!(
+            widget_of(&r),
+            (std::string::String::from("Playing - Spotify"), std::string::String::from("Song\nSomebody"))
+        );
         // a live stream (duration 0xFFFF) or a position past the end
         r.now = Some(NowPlaying::decode(&track_at(true, 10, NowPlaying::UNKNOWN, "Live")).unwrap());
         assert_eq!(percent(&r), 0);
@@ -469,8 +474,8 @@ mod tests {
             });
             let mut out = [0u8; 64];
             let (tl, len) = widget(&mut out, &r);
-            assert_eq!((tl, len), (7, vl), "title of {n} bytes");
-            assert_eq!(out[..7], *b"Spotify");
+            assert_eq!((tl, len), (17, vl), "title of {n} bytes");
+            assert_eq!(out[..17], *b"Playing - Spotify");
             let value = &out[24..24 + len];
             match newline {
                 None => assert_eq!(value, &vec![b'A'; n][..]),

@@ -3,7 +3,8 @@ previous, play/pause and next, with the track's title, the artist, the player's 
 play button.
 
 Long-press **Media Pilot** in Apps and choose **Add page** to keep the remote a swipe away from the watch face, or
-**Add widget** for a card left of the watch face with the player's name and the track (title and artist). The widget
+**Add widget** for a card left of the watch face with the playback state and the player's name
+("Playing - Spotify"), and the track (title and artist). The widget
 keeps the last track while the app is closed; tap it to open the remote.
 
 The first time, allow **Media** for Media Pilot in FMC Companion on the phone: the Apps tab, Media Pilot. Until you
