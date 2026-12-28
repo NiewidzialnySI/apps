@@ -8,9 +8,11 @@ use cmf_look::{self as look, Batch, Glyph, LvError, Obj};
 const BUTTON_Y: i16 = 77;
 /// The side buttons' offset from the middle: their centres at x 83 and 383.
 const SIDE_X: i16 = 150;
-/// The progress ring around the main button: 88 px from the middle, 5 px thick.
-const RING_SIDE: i32 = 176;
-const RING_WIDTH: i32 = 5;
+/// Side of the main Play/Pause button (a circle: `round_action` makes it 164, the corner radius stays a circle).
+const PLAY_SIDE: i32 = 140;
+/// The progress ring around it: 84 px from the middle, 6 px thick, 8 px clear of the button.
+const RING_SIDE: i32 = 168;
+const RING_WIDTH: i32 = 6;
 
 pub struct View {
     pub caption: Obj,
@@ -37,6 +39,7 @@ impl View {
         let ring = look::ring(b, layer, RING_SIDE, RING_WIDTH, 0, accent)?;
         b.align(ring, look::Align::Center, 0, BUTTON_Y)?;
         let (play, play_text) = look::round_action(b, layer, "Play", accent)?;
+        b.size(play, PLAY_SIDE, PLAY_SIDE)?; // smaller than the kit's 164: the ring keeps a visible gap from it
         b.align(play, look::Align::Center, 0, BUTTON_Y)?;
         let prev = look::round(b, layer, look::ROUND_LEFT, look::Fill::Grey, Glyph::Back)?;
         b.align(prev.obj, look::Align::Center, -SIDE_X, BUTTON_Y)?;
